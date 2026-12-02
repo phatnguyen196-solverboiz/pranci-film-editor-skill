@@ -30,12 +30,12 @@ def run(args: list[str]) -> subprocess.CompletedProcess:
         return subprocess.run(args, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               text=True, encoding="utf-8", errors="replace")
     except FileNotFoundError as exc:
-        raise MixError(f"Không tìm thấy chương trình: {args[0]}") from exc
+        raise MixError(f"Program not found: {args[0]}") from exc
     except OSError as exc:
-        raise MixError(f"Không thể khởi chạy chương trình {args[0]}: {exc}") from exc
+        raise MixError(f"Could not start program {args[0]}: {exc}") from exc
     except subprocess.CalledProcessError as exc:
         detail = (exc.stderr or exc.stdout or "").strip()
-        raise MixError(f"Lệnh xử lý thất bại ({args[0]}):\n{detail[-5000:]}") from exc
+        raise MixError(f"Processing command failed ({args[0]}):\n{detail[-5000:]}") from exc
 
 
 def num(value: object, label: str, minimum: float, maximum: float) -> float:
@@ -45,7 +45,7 @@ def num(value: object, label: str, minimum: float, maximum: float) -> float:
     except (OverflowError, ValueError):
         valid = False
     if not valid:
-        raise MixError(f"{label} phải là số từ {minimum} đến {maximum}.")
+        raise MixError(f"{label} must be a number between {minimum} and {maximum}.")
     return float(value)
 
 
@@ -65,7 +65,7 @@ def audio_duration(path: Path, ffprobe: str) -> float:
         data = json.loads(result.stdout)
         streams = data.get("streams", [])
         if not any(stream.get("codec_type") == "audio" for stream in streams):
-            raise MixError(f"Tệp không có luồng âm thanh: {path}")
+            raise MixError(f"File has no audio stream: {path}")
         values = [stream.get("duration") for stream in streams]
         values.append(data.get("format", {}).get("duration"))
         for raw in values:
@@ -76,14 +76,14 @@ def audio_duration(path: Path, ffprobe: str) -> float:
             except (ValueError, TypeError):
                 continue
     except (json.JSONDecodeError, AttributeError, TypeError) as exc:
-        raise MixError(f"Không đọc được thông tin âm thanh: {path}") from exc
-    raise MixError(f"Không xác định được thời lượng âm thanh: {path}")
+        raise MixError(f"Could not read audio information: {path}") from exc
+    raise MixError(f"Could not determine audio duration: {path}")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Trộn cue âm thanh theo timeline tổng thành WAV.")
+    parser = argparse.ArgumentParser(description="Mix audio cues on the master timeline into a WAV file.")
     parser.add_argument("manifest", type=Path)
-    parser.add_argument("output", type=Path, help="Đầu ra WAV PCM")
+    parser.add_argument("output", type=Path, help="PCM WAV output")
     parser.add_argument("--ffmpeg", default="ffmpeg")
     parser.add_argument("--ffprobe", default="ffprobe")
     parser.add_argument("--overwrite", action="store_true")
@@ -91,52 +91,52 @@ def main() -> None:
     manifest = args.manifest.resolve()
     output = args.output.resolve()
     if output.suffix.lower() != ".wav":
-        raise MixError("Tệp đầu ra phải có đuôi .wav.")
+        raise MixError("The output file must use the .wav extension.")
     if output == manifest:
-        raise MixError("Đầu ra không được trùng tệp manifest.")
+        raise MixError("The output must not overwrite the manifest.")
     try:
         data = json.loads(manifest.read_text(encoding="utf-8-sig"))
     except (OSError, json.JSONDecodeError) as exc:
-        raise MixError(f"Không đọc được manifest: {exc}") from exc
+        raise MixError(f"Could not read the manifest: {exc}") from exc
     if not isinstance(data, dict):
-        raise MixError("Manifest phải là object JSON.")
+        raise MixError("The manifest must be a JSON object.")
     duration = num(data.get("duration_seconds"), "duration_seconds", 1 / SAMPLE_RATE, 86400)
     cues = data.get("cues")
     if not isinstance(cues, list) or not cues:
-        raise MixError("cues phải là danh sách không rỗng.")
+        raise MixError("cues must be a nonempty list.")
     if len(cues) > 256:
-        raise MixError("Một master hỗ trợ tối đa 256 cue; chia thành stem nếu cần.")
+        raise MixError("A master supports up to 256 cues. Split the mix into stems if needed.")
     if output.exists() and not args.overwrite:
-        raise MixError(f"Đầu ra đã tồn tại: {output}. Dùng --overwrite nếu muốn ghi đè.")
+        raise MixError(f"Output already exists: {output}. Use --overwrite to replace it.")
 
     specs = []
     # Validate metadata and all inputs before generating output.
     for index, cue in enumerate(cues, 1):
         if not isinstance(cue, dict):
-            raise MixError(f"Cue {index} phải là object.")
+            raise MixError(f"Cue {index} must be an object.")
         value = cue.get("source")
         if not isinstance(value, str) or not value.strip():
-            raise MixError(f"Cue {index} cần source là đường dẫn âm thanh.")
+            raise MixError(f"Cue {index} needs an audio file path for source.")
         source = Path(value).expanduser()
         source = (manifest.parent / source).resolve() if not source.is_absolute() else source.resolve()
         if not source.is_file():
-            raise MixError(f"Không tìm thấy nguồn cue {index}: {source}")
+            raise MixError(f"Source for cue {index} not found: {source}")
         if output == source:
-            raise MixError("Đầu ra không được trùng tệp nguồn âm thanh.")
+            raise MixError("The output must not overwrite a source audio file.")
         start = num(cue.get("start_seconds", 0), f"Cue {index} start_seconds", 0, duration)
         trim_in = num(cue.get("trim_start_seconds", 0), f"Cue {index} trim_start_seconds", 0, 86400)
         gain = num(cue.get("gain", 1), f"Cue {index} gain", 0, 4)
         allow_truncate = cue.get("allow_truncate", False)
         if not isinstance(allow_truncate, bool):
-            raise MixError(f"Cue {index} allow_truncate phải là true hoặc false.")
+            raise MixError(f"Cue {index} allow_truncate must be true or false.")
         length = audio_duration(source, args.ffprobe)
         trim_out = num(cue.get("trim_end_seconds", length), f"Cue {index} trim_end_seconds", 0, length)
         if trim_out <= trim_in:
-            raise MixError(f"Cue {index}: trim_end_seconds phải lớn hơn trim_start_seconds.")
+            raise MixError(f"Cue {index}: trim_end_seconds must be greater than trim_start_seconds.")
         if start >= duration:
-            raise MixError(f"Cue {index}: thời điểm bắt đầu phải trước cuối timeline.")
+            raise MixError(f"Cue {index}: the start time must be before the end of the timeline.")
         if start + trim_out - trim_in > duration + 1 / SAMPLE_RATE and not allow_truncate:
-            raise MixError(f"Cue {index} vượt cuối timeline. Tăng duration_seconds hoặc đặt allow_truncate: true.")
+            raise MixError(f"Cue {index} extends past the timeline end. Increase duration_seconds or set allow_truncate: true.")
         specs.append((source, start, trim_in, trim_out, gain))
 
     # A silent input anchors the master to its full duration, including an empty tail.
@@ -160,17 +160,17 @@ def main() -> None:
     command = inputs + ["-filter_complex", ";".join(filters), "-map", "[mixed]", "-t", f"{duration:.9f}",
                         "-ar", str(SAMPLE_RATE), "-ac", "2", "-c:a", "pcm_s24le", str(output)]
     if sys.platform == "win32" and len(subprocess.list2cmdline(command)) >= 32767:
-        raise MixError("Lệnh FFmpeg vượt giới hạn Windows. Hãy chia cue thành các stem ngắn hơn.")
+        raise MixError("The FFmpeg command exceeds the Windows limit. Split the cues into shorter stems.")
     output.parent.mkdir(parents=True, exist_ok=True)
-    print(f"Đang trộn {len(specs)} cue trong {duration:.3f}s...", flush=True)
+    print(f"Mixing {len(specs)} cue(s) over {duration:.3f}s...", flush=True)
     run(command)
-    print(f"Đã tạo master: {output}")
-    print("Hãy kiểm tra mức đỉnh và nghe bản mix; các cue chồng nhau có thể gây clipping.")
+    print(f"Created master: {output}")
+    print("Check peak levels and listen to the mix; overlapping cues can cause clipping.")
 
 
 if __name__ == "__main__":
     try:
         main()
     except MixError as exc:
-        print(f"Lỗi: {exc}", file=sys.stderr)
+        print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)

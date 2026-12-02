@@ -26,13 +26,13 @@ def finite_number(value, name, minimum, maximum):
     except (OverflowError, ValueError):
         valid = False
     if not valid:
-        raise BridgeError(f'{name} phải nằm trong khoảng {minimum} đến {maximum}.')
+        raise BridgeError(f'{name} must be between {minimum} and {maximum}.')
     return float(value)
 
 def convert(data, source_dir, dest_dir):
     mapped = build_map(data)
     if not mapped['audio_cues']:
-        raise BridgeError('audio_cues không được rỗng.')
+        raise BridgeError('audio_cues must not be empty.')
     originals = {cue['id']: cue for cue in data['audio_cues']}
     fps = mapped['fps']
     result = {'duration_seconds':mapped['total_frames'] / fps, 'cues':[]}
@@ -40,11 +40,11 @@ def convert(data, source_dir, dest_dir):
         original = originals[cue['id']]
         source = original.get('source')
         if not isinstance(source, str) or not source.strip():
-            raise BridgeError(f"{cue['id']}: cần đường dẫn source.")
+            raise BridgeError(f"{cue['id']}: a source path is required.")
         absolute = Path(source).expanduser()
         absolute = ((source_dir / absolute) if not absolute.is_absolute() else absolute).resolve()
         if not absolute.is_file():
-            raise BridgeError(f"{cue['id']}: không tìm thấy tệp nguồn: {absolute}")
+            raise BridgeError(f"{cue['id']}: source file not found: {absolute}")
         try:
             rel = os.path.relpath(absolute, dest_dir.resolve())
         except ValueError:
@@ -58,24 +58,24 @@ def convert(data, source_dir, dest_dir):
     return result
 
 def main():
-    parser=argparse.ArgumentParser(description='Chuyển cue theo frame sang manifest mix âm thanh tổng.')
+    parser=argparse.ArgumentParser(description='Convert frame-based cues to a master audio mix manifest.')
     parser.add_argument('timeline',type=Path)
     parser.add_argument('output',type=Path)
     parser.add_argument('--overwrite',action='store_true')
     args=parser.parse_args()
     try:
         src=args.timeline.resolve(); dst=args.output.resolve()
-        if dst.suffix.lower() != '.json': raise BridgeError('Đầu ra phải là tệp .json.')
-        if dst == src: raise BridgeError('Đầu ra không được trùng timeline đầu vào.')
-        if dst.exists() and not args.overwrite: raise BridgeError('Đầu ra đã tồn tại; dùng --overwrite khi cần.')
+        if dst.suffix.lower() != '.json': raise BridgeError('The output must be a .json file.')
+        if dst == src: raise BridgeError('The output must not overwrite the input timeline.')
+        if dst.exists() and not args.overwrite: raise BridgeError('The output already exists; use --overwrite to replace it.')
         data=json.loads(src.read_text(encoding='utf-8-sig'))
         result=convert(data,src.parent,dst.parent)
         if any((dst.parent / cue['source']).resolve() == dst for cue in result['cues']):
-            raise BridgeError('Đầu ra không được trùng tệp âm thanh nguồn.')
+            raise BridgeError('The output must not overwrite the source audio file.')
         dst.parent.mkdir(parents=True,exist_ok=True)
         dst.write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
-        print(f'Đã tạo manifest âm thanh: {dst}')
+        print(f'Created audio manifest: {dst}')
     except (OSError,json.JSONDecodeError,TimelineError,BridgeError) as exc:
-        print(f'Lỗi: {exc}',file=sys.stderr); return 1
+        print(f'Error: {exc}',file=sys.stderr); return 1
     return 0
 if __name__ == '__main__': sys.exit(main())

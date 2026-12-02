@@ -1,7 +1,7 @@
 {
   "characters": [{"id":"linh", "voice_id":"linh-vi-01"}],
   "scenes": [
-    {"id":"s01", "purpose":"Nêu câu hỏi", "duration_seconds":4, "bridge_to_next":"Linh nhìn về chiếc hộp trong cảnh sau", "state_in":{"location":"studio","prop":"box-closed"}, "state_out":{"location":"studio","prop":"box-closed"}, "dialogue":[{"speaker_id":"linh","text":"Trong hộp có gì?","audio":"audio/linh-01.wav","start":0.5,"end":2.3}], "shots":[{"start":0,"end":4,"description":"Trung cảnh Linh hướng nhìn về chiếc hộp"}]},
-    {"id":"s02", "purpose":"Giải đáp câu hỏi", "duration_seconds":4, "state_in":{"location":"studio","prop":"box-closed"}, "state_out":{"location":"studio","prop":"box-open"}, "dialogue":[{"speaker_id":"linh","text":"À, một bức thư!","audio":"audio/linh-02.wav","start":1,"end":2.8}], "shots":[{"start":0,"end":4,"description":"Cận cảnh mở hộp, rồi Linh phản ứng"}]}
+    {"id":"s01", "purpose":"Pose the question", "duration_seconds":4, "bridge_to_next":"Linh looks toward the box in the next scene", "state_in":{"location":"studio","prop":"box-closed"}, "state_out":{"location":"studio","prop":"box-closed"}, "dialogue":[{"speaker_id":"linh","text":"Trong hộp có gì?","audio":"audio/linh-01.wav","start":0.5,"end":2.3}], "shots":[{"start":0,"end":4,"description":"Medium shot of Linh looking toward the box"}]},
+    {"id":"s02", "purpose":"Answer the question", "duration_seconds":4, "state_in":{"location":"studio","prop":"box-closed"}, "state_out":{"location":"studio","prop":"box-open"}, "dialogue":[{"speaker_id":"linh","text":"À, một bức thư!","audio":"audio/linh-02.wav","start":1,"end":2.8}], "shots":[{"start":0,"end":4,"description":"Close-up of the box opening, followed by Linh's reaction"}]}
   ]
 }
